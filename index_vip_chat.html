@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>FPV COMPANY — VIP CHAT</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#101411;--panel:#1a211c;--line:#303b32;--green:#a7f36b;--muted:#9aa69b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f3f6f1;font:15px system-ui,sans-serif}.wrap{max-width:760px;margin:auto;padding:16px;padding-bottom:28px}.head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}.brand{font-weight:900;letter-spacing:1px}.brand span{color:var(--green)}.status{font-size:12px;color:var(--muted)}.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}#messages{height:min(62vh,650px);overflow:auto;display:flex;flex-direction:column;gap:9px}.msg{background:#242d26;border-radius:12px;padding:10px 12px;overflow-wrap:anywhere}.msg b{color:var(--green);font-size:12px;display:block;margin-bottom:4px}.time{color:var(--muted);font-size:10px;margin-top:5px}.send{display:flex;gap:8px}input,button{font:inherit;border-radius:11px;border:1px solid var(--line);padding:12px;background:#111813;color:#fff}input{min-width:0;flex:1}button{background:var(--green);color:#101510;font-weight:800;border:0;cursor:pointer}button:disabled{opacity:.5}small{color:var(--muted)}.hidden{display:none}.adminrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.user{padding:9px;border-bottom:1px solid var(--line);font-size:13px}.user button{padding:6px 10px;margin-left:5px}.dates{display:flex;gap:8px;flex-wrap:wrap}.dates input{flex:1;min-width:130px}
+</style></head>
+<body><main class="wrap">
+<div class="head"><div class="brand">FPV <span>COMPANY</span> / VIP CHAT</div><div class="status" id="status">Підключення…</div></div>
+<section class="panel"><div id="messages" aria-live="polite"></div></section>
+<section class="panel"><div class="send"><input id="message" maxlength="1000" placeholder="Напиши повідомлення…"><button id="send">НАДІСЛАТИ</button></div><small>Лише текст · до 1000 символів · історія зберігається 7 днів. Учасники бачать VIP-ID; адміністратор має доступ до історії та відповідності акаунтів.</small></section>
+<section class="panel hidden" id="admin"><b>АДМІН-ПАНЕЛЬ</b><div id="users"></div><div class="adminrow dates"><input type="date" id="start"><input type="date" id="end"><button id="report">ЗАВАНТАЖИТИ CSV</button></div></section>
+</main><script>
+const API='https://stuffed-agreed-aviation.ngrok-free.dev'; // Замінити на публічну адресу сервера, що проксуює порт 8765
+const tg=window.Telegram?.WebApp;tg?.ready();tg?.expand();const initData=tg?.initData||'';
+const $=id=>document.getElementById(id);let busy=false;
+async function req(path,body){const r=await fetch(API+path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json'},body:body?JSON.stringify({...body,initData}):undefined});if(!r.ok){let e={};try{e=await r.json()}catch{}throw Error(e.error||('HTTP '+r.status))}return r}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function load(){try{const r=await req('/chat/messages?initData='+encodeURIComponent(initData));const d=await r.json();const box=$('messages'),atBottom=box.scrollHeight-box.scrollTop-box.clientHeight<80;box.innerHTML=d.messages.map(m=>`<div class="msg"><b>${esc(m.vip_id)}</b>${esc(m.message)}<div class="time">${new Date(m.created_at).toLocaleString('uk-UA')}</div></div>`).join('');if(atBottom)box.scrollTop=box.scrollHeight;$('status').textContent='VIP-доступ активний';}catch(e){$('status').textContent=e.message;$('send').disabled=true}}
+$('send').onclick=async()=>{const message=$('message').value.trim();if(!message||busy)return;busy=true;$('send').disabled=true;try{await req('/chat/send',{message});$('message').value='';await load()}catch(e){$('status').textContent=e.message}finally{busy=false;$('send').disabled=false}};
+$('message').addEventListener('keydown',e=>{if(e.key==='Enter')$('send').click()});
+async function adminLoad(){try{const r=await req('/admin/chat/users?initData='+encodeURIComponent(initData));const d=await r.json();$('admin').classList.remove('hidden');$('users').innerHTML=d.users.map(u=>`<div class="user"><b>${esc(u.vip_id)}</b> · ${esc(u.first_name||'')} ${u.username?'@'+esc(u.username):''} · повідомлень: ${u.messages}<br><small>Telegram ID: ${u.telegram_id}</small><button onclick="ban(${u.telegram_id})">БЛОК</button><button onclick="unban(${u.telegram_id})">РОЗБЛОК</button></div>`).join('')}catch(e){}}
+window.ban=id=>adminAction('/admin/chat/ban',id);window.unban=id=>adminAction('/admin/chat/unban',id);async function adminAction(path,id){try{await req(path,{telegram_id:id});await adminLoad()}catch(e){$('status').textContent=e.message}}
+$('report').onclick=async()=>{try{const url=API+'/admin/chat/report?initData='+encodeURIComponent(initData)+'&start='+$('start').value+'&end='+$('end').value;const r=await fetch(url);if(!r.ok)throw Error('Не вдалося сформувати звіт');const blob=await r.blob(),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='vip-chat-report.csv';a.click();URL.revokeObjectURL(a.href)}catch(e){$('status').textContent=e.message}};
+const today=new Date().toISOString().slice(0,10);$('end').value=today;$('start').value=new Date(Date.now()-6*86400000).toISOString().slice(0,10);
+if(!initData)$('status').textContent='Відкрий Mini App через Telegram';else{load();adminLoad();setInterval(load,4000)}
+</script></body></html>
