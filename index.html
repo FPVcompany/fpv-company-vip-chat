@@ -14,7 +14,7 @@
 <section class="panel"><div class="send"><input id="message" maxlength="1000" placeholder="Напиши повідомлення…"><button id="send">НАДІСЛАТИ</button></div><small>Лише текст · до 1000 символів · історія зберігається 7 днів. Учасники бачать VIP-ID; адміністратор має доступ до історії та відповідності акаунтів.</small></section>
 <section class="panel hidden" id="admin"><b>АДМІН-ПАНЕЛЬ</b><div id="users"></div><div class="adminrow dates"><input type="date" id="start"><input type="date" id="end"><button id="report">ЗАВАНТАЖИТИ CSV</button></div></section>
 </main><script>
-const API='https://stuffed-agreed-aviation.ngrok-free.dev'; // Замінити на публічну адресу сервера, що проксуює порт 8765
+const API='https://stuffed-agreed-aviation.ngrok-free.dev'; 
 const tg=window.Telegram?.WebApp;tg?.ready();tg?.expand();const initData=tg?.initData||'';
 const $=id=>document.getElementById(id);let busy=false;
 async function req(path,body){const r=await fetch(API+path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json'},body:body?JSON.stringify({...body,initData}):undefined});if(!r.ok){let e={};try{e=await r.json()}catch{}throw Error(e.error||('HTTP '+r.status))}return r}
